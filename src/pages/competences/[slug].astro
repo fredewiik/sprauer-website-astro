@@ -33,9 +33,58 @@ const pageDescription = item.excerpt?.rendered
   ? item.excerpt.rendered.replace(/<[^>]*>?/gm, '').trim()
   : "Expertise et accompagnement juridique par le cabinet Sprauer Avocats à Paris.";
 
-// Extraction de l'image à la une (optionnelle)
-const media = item._embedded?.['wp:featuredmedia']?.[0];
-const featuredImage = media?.media_details?.sizes?.large?.source_url || media?.source_url || null;
+// Dictionnaire associant le slug de la compétence à son URL d'image correspondante
+const COMPETENCE_IMAGES: Record<string, string> = {
+  // Droit des affaires
+  'droit-des-societes': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lomarie-loreine-aipar-2148255682-31583577.webp',
+  'contrats-commerciaux': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jeffrey-czum-254391-2733955.webp',
+  'contentieux-commercial': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-celine-3776818-15190885.webp',
+  'entreprises-en-difficulte': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-zacharie-elbaz-1911751498-31589387.webp',
+  'baux-commerciaux': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp',
+  'concurrence-deloyale': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-emily-252615-768125.webp',
+  'recouvrement-creances': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-maxavans-5101782.webp',
+  'cession-fonds-de-commerce': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jan-van-der-wolf-11680885-29891328.webp',
+  'negociation-contractuelle': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp',
+
+  // Droit pénal des affaires
+  'compliance': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-claudio-mota-105200226-9999874.webp',
+  'pratiques-commerciales-trompeuses': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tom-pursey-3025008-4693103.webp',
+  'escroquerie-et-blanchiment': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lucaspcarlini-15097854.webp',
+  'responsabilite-penale-experts-comptables': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lindseygarrett-13987195.webp',
+  'garde-a-vue': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-francois-hanscotte-3537774-5292296-1.webp',
+  'abus-de-biens-sociaux': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-radubradu-395822838-16292110.webp',
+  'fraude-et-optimisation-fiscale': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-wondererphotograph-2564066.webp',
+  'responsabilite-penale-commissaires-aux-comptes': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-mel-jlt-1582232815-27625129.webp',
+  'responsabilite-penale-du-dirigeant': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tbd-traveller-2149583744-30718760.webp',
+
+  // Droit pénal
+  'plainte-classee-sans-suite': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-alex-qian-1180283-2325886.webp',
+  'mise-en-examen': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-karatara-278139-931317.webp',
+  'comparution-immediate': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-ekaterina-bolovtsova-6077123.webp',
+  'crpc': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-fred-18978472.webp',
+  'effacement-taj-b2': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-scarlett-boute-144979497-11679719.webp',
+  'detention-provisoire': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tattoodonor-tattoodonor-1160289080-25942440.webp',
+};
+
+// Extraction de l'image (WordPress REST API > Dictionnaire de secours > Fallback général)
+function getFeaturedImage(item: any) {
+  const fallbackGeneral = "https://front.sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp";
+  
+  // 1. Tente de récupérer l'image à la une WordPress (si définie dans le back-office)
+  const media = item._embedded?.['wp:featuredmedia']?.[0];
+  const wpImage = media?.media_details?.sizes?.large?.source_url || media?.source_url;
+  if (wpImage) return wpImage;
+
+  // 2. Sinon, utilise le dictionnaire lié au slug
+  if (item.slug && COMPETENCE_IMAGES[item.slug]) {
+    return COMPETENCE_IMAGES[item.slug];
+  }
+
+  // 3. Fallback par défaut
+  return fallbackGeneral;
+}
+
+const featuredImage = getFeaturedImage(item);
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
@@ -55,7 +104,13 @@ const featuredImage = media?.media_details?.sizes?.large?.source_url || media?.s
       <div class="container content-container">
         {featuredImage && (
           <div class="featured-image-wrapper">
-            <img src={featuredImage} alt={item.title?.rendered} class="featured-image" />
+            <img 
+              src={featuredImage} 
+              alt={item.title?.rendered || 'Compétence Sprauer Avocats'} 
+              class="featured-image"
+              loading="eager"
+              onerror="this.onerror=null;this.src='https://front.sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp';"
+            />
           </div>
         )}
         
