@@ -1,0 +1,290 @@
+---
+// src/pages/actualites/[...page].astro
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths({ paginate }: any) {
+  let allPosts: any[] = [];
+  
+  try {
+    const res = await fetch(`https://front.sprauer.fr/wp-json/wp/v2/actualites/?_embed&per_page=100`);
+    if (res.ok) {
+      const data = await res.json();
+      allPosts = data.filter((post: any) => {
+        const canonicalUrl = post.yoast_head_json?.canonical || post.link || '';
+        return !canonicalUrl.includes('/en/');
+      });
+    }
+  } catch (error) {
+    console.error("Erreur lors de la récupération des actualités WordPress :", error);
+  }
+
+  return paginate(allPosts, { pageSize: 8 });
+}
+
+const { page } = Astro.props;
+const posts = page.data;
+
+const baseUrl = import.meta.env.BASE_URL.endsWith('/') 
+  ? import.meta.env.BASE_URL 
+  : `${import.meta.env.BASE_URL}/`;
+
+const pageTitle = page.currentPage > 1 
+  ? `Actualités - Page ${page.currentPage} - Sprauer Avocats Paris` 
+  : "Actualités - Sprauer Avocats Paris";
+
+const pageDescription = "Retrouvez toute l'actualité juridique et les dernières nouveautés du cabinet Sprauer Avocats à Paris.";
+
+function getFeaturedImage(post: any): string {
+  const fallback = "https://sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp";
+  let url = "";
+
+  const ogImageUrl = post.yoast_head_json?.og_image?.[0]?.url;
+  const media = post._embedded?.['wp:featuredmedia']?.[0];
+  const embeddedUrl = 
+    media?.media_details?.sizes?.medium_large?.source_url ||
+    media?.media_details?.sizes?.large?.source_url ||
+    media?.source_url;
+
+  url = ogImageUrl || embeddedUrl || fallback;
+  return url.replace('https://front.sprauer.fr', 'https://sprauer.fr');
+}
+
+function formatDate(dateString: string) {
+  const date = new Date(dateString);
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  return `${day}.${month}.${year}`;
+}
+
+function getPageUrl(pageNum: number) {
+  return pageNum === 1 ? `${baseUrl}actualites/` : `${baseUrl}actualites/${pageNum}/`;
+}
+
+// INDEX DE RECHERCHE CLIENT-SIDE
+const resAll = await fetch(`https://front.sprauer.fr/wp-json/wp/v2/actualites/?_embed&per_page=100`);
+const rawAll = resAll.ok ? await resAll.json() : [];
+const searchIndex = rawAll
+  .filter((post: any) => !((post.yoast_head_json?.canonical || post.link || '').includes('/en/')))
+  .map((post: any) => {
+    return {
+      title: post.title?.rendered || '',
+      date: formatDate(post.date),
+      url: `${baseUrl}actualites/${post.slug}/`,
+      image: getFeaturedImage(post)
+    };
+  });
+---
+
+<BaseLayout title={pageTitle} description={pageDescription}>
+  <main>
+    <!-- HERO SECTION -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-content">
+          <h1><span>Nos</span> actualités</h1>
+          <p>
+            Suivez l'actualité juridique, les publications du cabinet et les évolutions législatives décryptées par nos avocats.
+          </p>
+        </div>
+        <div class="hero-image">
+          <img 
+            src="https://front.sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp" 
+            alt="Actualités - Sprauer Avocats" 
+            width="500" 
+            height="500"
+          />
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION ARTICLES AVEC RECHERCHE -->
+    <section class="articles-section">
+      <div class="container">
+        
+        <!-- BARRE DE RECHERCHE -->
+        <div class="search-wrapper">
+          <div class="search-box">
+            <svg class="search-icon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input 
+              type="text" 
+              id="search-input" 
+              placeholder="Rechercher une actualité..." 
+              aria-label="Rechercher une actualité"
+            />
+            <button id="search-clear" class="search-clear" aria-label="Effacer la recherche">&times;</button>
+          </div>
+        </div>
+
+        <!-- GRILLE DE RECHERCHE -->
+        <div id="search-grid" class="articles-grid" style="display: none;"></div>
+        <p id="search-no-results" class="no-posts" style="display: none;">Aucune actualité ne correspond à votre recherche.</p>
+
+        <!-- GRILLE STATIQUE PAR DÉFAUT -->
+        <div id="default-content">
+          {posts.length > 0 ? (
+            <>
+              <div class="articles-grid">
+                {posts.map((post: any) => {
+                  const imageUrl = getFeaturedImage(post);
+                  const title = post.title?.rendered || "";
+                  const articleUrl = `${baseUrl}actualites/${post.slug}/`;
+
+                  return (
+                    <article class="article-card">
+                      <div class="article-image">
+                        <img 
+                          src={imageUrl} 
+                          alt={title} 
+                          loading="lazy" 
+                          onerror="this.onerror=null;this.src='https://sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp';"
+                        />
+                      </div>
+                      <div class="article-content">
+                        <p class="article-date">{formatDate(post.date)}</p>
+                        <h2 class="article-title" set:html={title} />
+                        <div class="article-btn-wrapper">
+                          <a href={articleUrl} class="btn-read-more">
+                            Lire plus
+                          </a>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <!-- PAGINATION -->
+              {page.lastPage > 1 && (
+                <nav class="pagination-container" aria-label="Pagination des actualités">
+                  <ul class="pagination">
+                    {Array.from({ length: page.lastPage }, (_, i) => i + 1).map((pageNum) => (
+                      <li>
+                        <a 
+                          href={getPageUrl(pageNum)} 
+                          class={`pagination-item ${pageNum === page.currentPage ? 'active' : ''}`}
+                        >
+                          {pageNum}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              )}
+            </>
+          ) : (
+            <p class="no-posts">Aucune actualité n'a été trouvée.</p>
+          )}
+        </div>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<script is:inline define:vars={{ searchIndex }}>
+  document.addEventListener('DOMContentLoaded', () => {
+    const input = document.getElementById('search-input');
+    const clearBtn = document.getElementById('search-clear');
+    const defaultContent = document.getElementById('default-content');
+    const searchGrid = document.getElementById('search-grid');
+    const noResults = document.getElementById('search-no-results');
+
+    if (!input || !searchGrid || !defaultContent) return;
+
+    input.addEventListener('input', (e) => {
+      const query = e.target.value.toLowerCase().trim();
+
+      if (query.length > 0) {
+        clearBtn.style.display = 'block';
+        defaultContent.style.display = 'none';
+        
+        const results = searchIndex.filter(item => 
+          item.title.toLowerCase().includes(query)
+        );
+
+        if (results.length > 0) {
+          searchGrid.style.display = 'grid';
+          noResults.style.display = 'none';
+
+          searchGrid.innerHTML = results.map(item => `
+            <article class="article-card">
+              <div class="article-image">
+                <img src="${item.image}" alt="${item.title}" loading="lazy" />
+              </div>
+              <div class="article-content">
+                <p class="article-date">${item.date}</p>
+                <h2 class="article-title">${item.title}</h2>
+                <div class="article-btn-wrapper">
+                  <a href="${item.url}" class="btn-read-more">Lire plus</a>
+                </div>
+              </div>
+            </article>
+          `).join('');
+        } else {
+          searchGrid.style.display = 'none';
+          noResults.style.display = 'block';
+        }
+      } else {
+        clearBtn.style.display = 'none';
+        searchGrid.style.display = 'none';
+        noResults.style.display = 'none';
+        defaultContent.style.display = 'block';
+      }
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      input.focus();
+    });
+  });
+</script>
+
+<style>
+  /* Même style que dans global/parlons-droit */
+  .hero { position: relative; padding: 80px 0; background-color: var(--color-primary); }
+  .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+  .hero-content h1 { font-size: 2.6rem; text-transform: uppercase; font-weight: 600; line-height: 1.1; }
+  .hero-content h1 span { color: var(--color-accent); }
+  .hero-content p { margin-top: 20px; font-size: 1.1rem; line-height: 1.6; color: #ffffff; }
+  .hero-image img { border-radius: 8px; object-fit: cover; width: 100%; height: auto; position: relative; z-index: 1; }
+
+  .search-wrapper { max-width: 580px; margin: 0 auto 50px auto; padding: 0 15px; }
+  .search-box { position: relative; display: flex; align-items: center; width: 100%; }
+  .search-icon { position: absolute; left: 20px; color: var(--color-primary-dark); opacity: 0.5; pointer-events: none; }
+  .search-box input { width: 100%; padding: 16px 48px 16px 54px; font-size: 0.95rem; font-family: inherit; font-weight: 400; color: var(--color-primary-dark); background-color: #ffffff; border: 1.5px solid rgba(10, 36, 74, 0.15); border-radius: 50px; outline: none; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03); transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+  .search-box input::placeholder { color: var(--color-primary-dark); opacity: 0.45; }
+  .search-box input:hover { border-color: rgba(10, 36, 74, 0.35); }
+  .search-box input:focus { border-color: var(--color-primary-dark); box-shadow: 0 6px 20px rgba(10, 36, 74, 0.08), 0 0 0 3px rgba(10, 36, 74, 0.05); }
+  .search-box:focus-within .search-icon { opacity: 1; color: var(--color-accent); }
+
+  .search-clear { position: absolute; right: 16px; display: none; width: 26px; height: 26px; background-color: var(--color-primary-extralight); border: none; border-radius: 50%; font-size: 1.1rem; color: var(--color-primary-dark); cursor: pointer; transition: all 0.2s ease; }
+  .search-clear:hover { background-color: var(--color-primary-dark); color: #ffffff; transform: scale(1.05); }
+
+  :global(.articles-section) { padding: 70px 0; background-color: #ffffff; }
+  :global(.articles-grid) { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+  :global(.article-card) { color: var(--color-primary-dark); background-color: var(--color-primary-extralight); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; height: 500px; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+  :global(.article-card:hover) { transform: translateY(-4px); box-shadow: 0 10px 20px rgba(0,0,0,0.08); }
+  :global(.article-image) { height: 230px; width: 100%; overflow: hidden; background-color: #e0e0e0; }
+  :global(.article-image img) { width: 100%; height: 100%; object-fit: cover; }
+  :global(.article-content) { padding: 16px 16px 24px 16px; display: flex; flex-direction: column; justify-content: space-between; flex: 1; }
+  :global(.article-date) { font-size: 0.875rem; font-weight: 400; color: var(--color-primary-dark); margin: 0 0 8px 0; }
+  :global(.article-title) { font-size: 1.05rem; font-weight: 600; line-height: 1.35; color: var(--color-primary-dark); margin: 0; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  :global(.article-btn-wrapper) { width: 100%; display: flex; justify-content: center; margin-top: auto; padding-top: 15px; }
+  :global(.btn-read-more) { display: inline-block; color: var(--color-primary-dark); font-size: 1rem; font-weight: 500; border: 2px solid var(--color-primary-dark); border-radius: 50px; padding: 4px 20px; text-decoration: none; transition: all 0.2s ease; }
+  :global(.btn-read-more:hover) { background-color: var(--color-primary-dark); color: #ffffff; }
+
+  :global(.pagination-container) { display: flex; justify-content: center; margin-top: 40px; width: 100%; }
+  :global(.pagination) { display: flex !important; gap: 8px !important; list-style: none !important; padding: 0 !important; margin: 0 !important; }
+  :global(.pagination-item) { display: flex !important; align-items: center; justify-content: center; font-size: 1rem; padding: 6px 14px; border: 1px solid #c7c9cb; border-radius: 5px; color: var(--color-primary-dark, #0a244a); text-decoration: none; transition: all 0.2s ease; }
+  :global(.pagination-item:hover), :global(.pagination-item.active) { background-color: var(--color-primary-dark, #0a244a); color: #ffffff !important; border-color: var(--color-primary-dark, #0a244a); }
+
+  .no-posts { text-align: center; font-size: 1.2rem; color: var(--color-primary); padding: 40px 0; }
+
+  @media (max-width: 1100px) { :global(.articles-grid) { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 991px) { .hero-grid { grid-template-columns: 1fr; text-align: center; } :global(.articles-grid) { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 575px) { .hero { padding: 50px 0; } .search-wrapper { margin-bottom: 35px; } .search-box input { padding: 14px 42px 14px 46px; font-size: 0.9rem; } .search-icon { left: 16px; width: 18px; height: 18px; } :global(.article-card) { height: auto; min-height: 460px; } }
+</style>

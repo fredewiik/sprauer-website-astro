@@ -18,6 +18,7 @@ const routesMap: Record<string, string> = {
   'competences/': 'en/expertise/',
   'vos-avocats/': 'en/lawyers/',
   'parlons-droit/': 'en/insights/',
+  'actualites/': 'en/news/',
   'contact/': 'en/contact/',
   'mentions-legales/': 'en/legal-notice/',
 };
@@ -75,6 +76,7 @@ const navItems = isEn
       { name: 'EXPERTISE', path: 'en/expertise/' },
       { name: 'LAWYERS', path: 'en/lawyers/' },
       { name: 'INSIGHTS', path: 'en/insights/' },
+      { name: 'NEWS', path: 'en/news/' },
       { name: 'CONTACT', path: 'en/contact/' },
     ]
   : [
@@ -82,6 +84,7 @@ const navItems = isEn
       { name: 'COMPETENCES', path: 'competences/' },
       { name: 'VOS AVOCATS', path: 'vos-avocats/' },
       { name: 'PARLONS DROIT', path: 'parlons-droit/' },
+      { name: 'ACTUALITÉS', path: 'actualites/' },
       { name: 'CONTACT', path: 'contact/' },
     ];
 ---
