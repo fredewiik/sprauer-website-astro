@@ -35,6 +35,11 @@ img {
   display: block;
 }
 
+#newsImg {
+  max-width: 500px;
+  filter: saturate(0);
+}
+
 .container {
   max-width: 1216px;
   margin: 0 auto;

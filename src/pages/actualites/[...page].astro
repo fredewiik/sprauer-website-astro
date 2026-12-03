@@ -6,7 +6,7 @@ export async function getStaticPaths({ paginate }: any) {
   let allPosts: any[] = [];
   
   try {
-    const res = await fetch(`https://front.sprauer.fr/wp-json/wp/v2/actualites/?_embed&per_page=100`);
+    const res = await fetch(`https://sprauer.fr/wp-json/wp/v2/actualites/?_embed&per_page=100`);
     if (res.ok) {
       const data = await res.json();
       allPosts = data.filter((post: any) => {
@@ -62,7 +62,7 @@ function getPageUrl(pageNum: number) {
 }
 
 // INDEX DE RECHERCHE CLIENT-SIDE
-const resAll = await fetch(`https://front.sprauer.fr/wp-json/wp/v2/actualites/?_embed&per_page=100`);
+const resAll = await fetch(`https://sprauer.fr/wp-json/wp/v2/actualites/?_embed&per_page=100`);
 const rawAll = resAll.ok ? await resAll.json() : [];
 const searchIndex = rawAll
   .filter((post: any) => !((post.yoast_head_json?.canonical || post.link || '').includes('/en/')))
@@ -88,8 +88,8 @@ const searchIndex = rawAll
           </p>
         </div>
         <div class="hero-image">
-          <img 
-            src="https://front.sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp" 
+          <img id="newsImg"
+            src="https://sprauer.fr/wp-content/uploads/2026/12/actualites.webp" 
             alt="Actualités - Sprauer Avocats" 
             width="500" 
             height="500"
