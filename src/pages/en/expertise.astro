@@ -1,38 +1,161 @@
 ---
-// src/pages/competences.astro
+// src/pages/en/competences.astro
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
-const pageTitle = "Compétences - Sprauer Avocats Paris";
-const pageDescription = "Découvrez l'ensemble des expertises du cabinet Sprauer Avocats à Paris : droit pénal, droit pénal des affaires et droit des affaires.";
+const apiUrl = import.meta.env.PUBLIC_WORDPRESS_API || 'https://sprauer.fr/wp-json/wp/v2';
 
-const baseUrl = import.meta.env.BASE_URL.endsWith('/') 
-  ? import.meta.env.BASE_URL 
+const pageTitle = "Practice Areas - Sprauer Avocats Paris";
+const pageDescription = "Discover all practice areas of Sprauer Avocats in Paris: criminal law, business criminal law, and business law.";
+
+const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
 
-// URL de base pour la version anglaise
-const enBaseUrl = `${baseUrl}en/`;
+const FALLBACK_IMAGE = 'https://sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp';
+
+const AFFAIRES_CARD_STYLES = [
+  { cardClass: 'card-affaires-1', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-2', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-3', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-4', contentClass: '', btnClass: 'btn-neutral', titleTag: 'h3', titleClass: 'card-title text-extralight' },
+  { cardClass: 'card-affaires-5', contentClass: 'text-primary', btnClass: '', titleTag: 'h1', titleClass: 'card-title-lg' },
+  { cardClass: 'card-affaires-6', contentClass: 'text-accent', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-7', contentClass: 'text-white', btnClass: '', titleTag: 'h1', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-8', contentClass: 'text-primary', btnClass: '', titleTag: 'h1', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-9', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+];
+
+const AFFAIRES_PENAL_CARD_STYLES = [
+  { cardClass: 'card-affaires-p-1', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-p-2', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-p-3', contentClass: '', btnClass: 'btn-blue', titleTag: 'h3', titleClass: 'card-title text-extralight' },
+  { cardClass: 'card-affaires-p-4', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-p-5', contentClass: 'text-primary', btnClass: '', titleTag: 'h1', titleClass: 'card-title-lg' },
+  { cardClass: 'card-affaires-p-6', contentClass: 'text-accent', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-p-7', contentClass: '', btnClass: 'btn-primary', titleTag: 'h1', titleClass: 'card-title text-dark' },
+  { cardClass: 'card-affaires-p-8', contentClass: '', btnClass: '', titleTag: 'h1', titleClass: 'card-title' },
+  { cardClass: 'card-affaires-p-9', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+];
+
+const PENAL_CARD_STYLES = [
+  { cardClass: 'card-penal-1', contentClass: '', btnClass: 'btn-neutral', titleTag: 'h3', titleClass: 'card-title text-neutral' },
+  { cardClass: 'card-penal-2', contentClass: '', btnClass: 'btn-neutral', titleTag: 'h3', titleClass: 'card-title text-neutral' },
+  { cardClass: 'card-penal-3', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-penal-4', contentClass: '', btnClass: 'btn-neutral', titleTag: 'h3', titleClass: 'card-title text-white' },
+  { cardClass: 'card-penal-5', contentClass: 'text-primary', btnClass: '', titleTag: 'h1', titleClass: 'card-title-lg' },
+  { cardClass: 'card-penal-6', contentClass: 'text-accent', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+  { cardClass: 'card-penal-7', contentClass: '', btnClass: 'btn-white', titleTag: 'h1', titleClass: 'card-title text-white' },
+  { cardClass: 'card-penal-8', contentClass: '', btnClass: 'btn-primary', titleTag: 'h1', titleClass: 'card-title' },
+  { cardClass: 'card-penal-9', contentClass: 'text-primary', btnClass: '', titleTag: 'h3', titleClass: 'card-title' },
+];
+
+function isEnglishItem(item: any): boolean {
+  const canonicalUrl = item.yoast_head_json?.canonical || item.link || '';
+  return canonicalUrl.includes('/en/');
+}
+
+function getItemImage(item: any): string {
+  const media = item._embedded?.['wp:featuredmedia']?.[0];
+  const url =
+    media?.media_details?.sizes?.medium_large?.source_url ||
+    media?.media_details?.sizes?.large?.source_url ||
+    media?.source_url ||
+    FALLBACK_IMAGE;
+
+  return url.replace('https://front.sprauer.fr', 'https://sprauer.fr');
+}
+
+function getCategoryNames(item: any): string[] {
+  const termGroups = item._embedded?.['wp:term'];
+  if (!Array.isArray(termGroups)) return [];
+
+  const names: string[] = [];
+  for (const group of termGroups) {
+    if (Array.isArray(group)) {
+      for (const term of group) {
+        if (term && term.taxonomy === 'categorie_actualites' && term.name && !names.includes(term.name)) {
+          names.push(term.name);
+        }
+      }
+    }
+  }
+  return names;
+}
+
+function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim();
+}
+
+let englishCompetences: any[] = [];
+try {
+  const res = await fetch(`${apiUrl}/competences?_embed&per_page=100`);
+  if (res.ok) {
+    const rawItems = await res.json();
+    englishCompetences = rawItems.filter((item: any) => isEnglishItem(item));
+  }
+} catch (error) {
+  console.error("Error fetching WordPress practice areas:", error);
+}
+
+// Group practice areas by category (supporting both FR and EN category names)
+const affairesItems: any[] = [];
+const affairesPenalItems: any[] = [];
+const penalItems: any[] = [];
+
+for (const item of englishCompetences) {
+  const cats = getCategoryNames(item).map(normalizeText);
+
+  if (
+    cats.some(
+      (c) =>
+        c.includes('penal des affaires') ||
+        c.includes('penal-des-affaires') ||
+        c.includes('business criminal') ||
+        c.includes('corporate criminal')
+    )
+  ) {
+    affairesPenalItems.push(item);
+  } else if (
+    cats.some(
+      (c) =>
+        c.includes('des affaires') ||
+        c.includes('affaires') ||
+        c.includes('business law') ||
+        c.includes('corporate law') ||
+        c.includes('business')
+    )
+  ) {
+    affairesItems.push(item);
+  } else if (cats.some((c) => c.includes('penal') || c.includes('criminal'))) {
+    penalItems.push(item);
+  }
+}
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
   <main class="site-main">
-    <!-- HERO SECTION -->
+    <!-- Hero -->
     <section class="hero-section" id="hero">
       <div class="container">
         <div class="hero-grid">
           <div class="hero-content">
-            <h1 class="hero-title">All our <strong class="hero-title-accent">areas of expertise</strong></h1>
+            <h1 class="hero-title">All our <strong class="hero-title-accent">expertise</strong></h1>
             <div class="hero-text-wrapper">
               <p class="hero-text">
-                Specializing in business law, white-collar crime and criminal law, the firm puts its expertise at the service of your most sensitive legal issues.
+                Specialized in business law, business criminal law, and criminal law, the firm puts its expertise at the service of your most sensitive legal challenges.
                 <br /><br />
-                We support you with rigor, confidentiality, and efficiency in each area of practice presented here.
+                We support you with rigor, confidentiality, and efficiency across every practice area presented here.
               </p>
             </div>
           </div>
           <div class="hero-img-container">
             <img
               class="hero-img"
-              src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-matreding-30241270.webp"
+              src="https://sprauer.fr/wp-content/uploads/2025/08/pexels-matreding-30241270.webp"
               alt="pexels-matreding-30241270"
               srcset="https://sprauer.fr/wp-content/uploads/2025/08/pexels-matreding-30241270-300x300.webp 300w, https://sprauer.fr/wp-content/uploads/2025/08/pexels-matreding-30241270-150x150.webp 150w, https://sprauer.fr/wp-content/uploads/2025/08/pexels-matreding-30241270.webp 700w"
               sizes="(max-width: 700px) 100vw, 700px"
@@ -69,144 +192,60 @@ const enBaseUrl = `${baseUrl}en/`;
           <h2 class="section-title text-neutral">Business law</h2>
         </div>
         <div class="grid-layout">
-          <div class="card card-affaires-1">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lomarie-loreine-aipar-2148255682-31583577.webp" alt="Corporate law" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Corporate law</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/droit-des-societes/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-2">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jeffrey-czum-254391-2733955.webp" alt="Commercial contracts" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Commercial contracts</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/contrats-commerciaux/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-3">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-celine-3776818-15190885.webp" alt="Commercial litigation" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Commercial litigation</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/contentieux-commercial/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-4">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-zacharie-elbaz-1911751498-31589387.webp" alt="Distressed companies" loading="lazy" />
-            <div class="card-content">
-              <h3 class="card-title text-extralight">Distressed companies</h3>
-              <a class="card-btn btn-neutral" href={`${enBaseUrl}expertise/entreprises-en-difficulte/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-5">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp" alt="Commercial leases" loading="lazy" />
-            <div class="card-content text-primary">
-              <h1 class="card-title-lg">Commercial leases</h1>
-              <a class="card-btn" href={`${enBaseUrl}expertise/baux-commerciaux/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-6">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-emily-252615-768125.webp" alt="Unfair competition" loading="lazy" />
-            <div class="card-content text-accent">
-              <h3 class="card-title">Unfair competition</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/concurrence-deloyale/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-7">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-maxavans-5101782.webp" alt="Debt collection" loading="lazy" />
-            <div class="card-content text-white">
-              <h1 class="card-title">Debt collection</h1>
-              <a class="card-btn" href={`${enBaseUrl}expertise/recouvrement-creances/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-8">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jan-van-der-wolf-11680885-29891328.webp" alt="Sale of business assets" loading="lazy" />
-            <div class="card-content text-primary">
-              <h1 class="card-title">Sale of business assets</h1>
-              <a class="card-btn" href={`${enBaseUrl}expertise/cession-fonds-de-commerce/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-9">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp" alt="Contract negotiation" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Contract negotiation</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/negociation-contractuelle/`}><span>Learn more</span></a>
-            </div>
-          </div>
+          {affairesItems.map((item: any, idx: number) => {
+            const st = AFFAIRES_CARD_STYLES[idx % AFFAIRES_CARD_STYLES.length];
+            const title = item.title?.rendered || '';
+            const plainTitle = title.replace(/<[^>]*>?/gm, '').trim();
+            const imageUrl = getItemImage(item);
+            const href = `${baseUrl}en/competences/${item.slug}/`;
+
+            return (
+              <div class={`card ${st.cardClass}`}>
+                <img class="card-img" src={imageUrl} alt={plainTitle} loading="lazy" />
+                <div class={`card-content ${st.contentClass}`}>
+                  {st.titleTag === 'h1' ? (
+                    <h1 class={st.titleClass} set:html={title} />
+                  ) : (
+                    <h3 class={st.titleClass} set:html={title} />
+                  )}
+                  <a class={`card-btn ${st.btnClass}`} href={href}><span>Learn more</span></a>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
 
-    <!-- White-Collar Crime Section -->
+    <!-- Business Criminal Law Section -->
     <section class="section-affaires-penal" id="section-droit-penal-des-affaires">
       <div class="container">
         <div class="section-header">
           <span class="triangle-icon" data-astro-cid-lo4sia4k="">▲</span>
-          <h2 class="section-title text-white">White-collar crime</h2>
+          <h2 class="section-title text-white">Business criminal law</h2>
         </div>
         <div class="grid-layout">
-          <div class="card card-affaires-p-1">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-claudio-mota-105200226-9999874.webp" alt="Compliance" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Compliance</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/compliance/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-2">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tom-pursey-3025008-4693103.webp" alt="Deceptive commercial practices" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Deceptive commercial practices</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/pratiques-commerciales-trompeuses/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-3">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lucaspcarlini-15097854.webp" alt="Fraud and money laundering" loading="lazy" />
-            <div class="card-content">
-              <h3 class="card-title text-extralight">Fraud and money laundering</h3>
-              <a class="card-btn btn-blue" href={`${enBaseUrl}expertise/escroquerie-et-blanchiment/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-4">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lindseygarrett-13987195.webp" alt="Criminal liability" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Criminal and professional liability of chartered accountants</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/responsabilite-penale-experts-comptables/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-5">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp" alt="Police custody" loading="lazy" />
-            <div class="card-content text-primary">
-              <h1 class="card-title-lg">Police custody</h1>
-              <a class="card-btn" href={`${enBaseUrl}expertise/police-custody/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-6">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-radubradu-395822838-16292110.webp" alt="Misuse of corporate assets" loading="lazy" />
-            <div class="card-content text-accent">
-              <h3 class="card-title">Misuse of corporate assets</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/abus-de-biens-sociaux/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-7">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-wondererphotograph-2564066.webp" alt="Tax fraud and tax optimization" loading="lazy" />
-            <div class="card-content">
-              <h1 class="card-title text-dark">Tax fraud and tax optimization</h1>
-              <a class="card-btn btn-primary" href={`${enBaseUrl}expertise/fraude-et-optimisation-fiscale/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-8">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-mel-jlt-1582232815-27625129.webp" alt="Criminal liability" loading="lazy" />
-            <div class="card-content">
-              <h1 class="card-title">Criminal and professional liability of statutory auditors</h1>
-              <a class="card-btn" href={`${enBaseUrl}expertise/responsabilite-penale-commissaires-aux-comptes/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-affaires-p-9">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tbd-traveller-2149583744-30718760.webp" alt="Criminal liability of executives" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Criminal liability of company executives</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/responsabilite-penale-du-dirigeant/`}><span>Learn more</span></a>
-            </div>
-          </div>
+          {affairesPenalItems.map((item: any, idx: number) => {
+            const st = AFFAIRES_PENAL_CARD_STYLES[idx % AFFAIRES_PENAL_CARD_STYLES.length];
+            const title = item.title?.rendered || '';
+            const plainTitle = title.replace(/<[^>]*>?/gm, '').trim();
+            const imageUrl = getItemImage(item);
+            const href = `${baseUrl}en/competences/${item.slug}/`;
+
+            return (
+              <div class={`card ${st.cardClass}`}>
+                <img class="card-img" src={imageUrl} alt={plainTitle} loading="lazy" />
+                <div class={`card-content ${st.contentClass}`}>
+                  {st.titleTag === 'h1' ? (
+                    <h1 class={st.titleClass} set:html={title} />
+                  ) : (
+                    <h3 class={st.titleClass} set:html={title} />
+                  )}
+                  <a class={`card-btn ${st.btnClass}`} href={href}><span>Learn more</span></a>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -219,73 +258,30 @@ const enBaseUrl = `${baseUrl}en/`;
           <h2 class="section-title text-neutral">Criminal law</h2>
         </div>
         <div class="grid-layout">
-          <div class="card card-penal-1">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-alex-qian-1180283-2325886.webp" alt="Dismissal of complaint" loading="lazy" />
-            <div class="card-content">
-              <h3 class="card-title text-neutral">Dismissal of complaint</h3>
-              <a class="card-btn btn-neutral" href={`${enBaseUrl}expertise/plainte-classee-sans-suite/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-2">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-karatara-278139-931317.webp" alt="Indictment" loading="lazy" />
-            <div class="card-content">
-              <h3 class="card-title text-neutral">Indictment</h3>
-              <a class="card-btn btn-neutral" href={`${enBaseUrl}expertise/mise-en-examen/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-3">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-ekaterina-bolovtsova-6077123.webp" alt="Immediate appearance" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Immediate appearance</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/comparution-immediate/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-4">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-fred-18978472.webp" alt="Appearance upon prior recognition of guilt" height="400" />
-            <div class="card-content">
-              <h3 class="card-title text-white">Appearance upon prior recognition of guilt</h3>
-              <a class="card-btn btn-neutral" href={`${enBaseUrl}expertise/crpc/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-5">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp" alt="Police custody" loading="lazy" />
-            <div class="card-content text-primary">
-              <h1 class="card-title-lg">Police custody</h1>
-              <a class="card-btn" href={`${enBaseUrl}expertise/police-custody/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-6">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-scarlett-boute-144979497-11679719.webp" alt="TAJ & B2 record erasure" loading="lazy" />
-            <div class="card-content text-accent">
-              <h3 class="card-title">TAJ &amp; B2 record erasure</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/effacement-taj-b2/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-7">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-azamat-hatypov-97167739-31612532.webp" alt="Police custody" loading="lazy" />
-            <div class="card-content">
-              <h1 class="card-title text-white">Police custody</h1>
-              <a class="card-btn btn-white" href={`${enBaseUrl}expertise/police-custody/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-8">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tattoodonor-tattoodonor-1160289080-25942440.webp" alt="Pre-trial detention" loading="lazy" />
-            <div class="card-content">
-              <h1 class="card-title">Pre-trial detention</h1>
-              <a class="card-btn btn-primary" href={`${enBaseUrl}expertise/detention-provisoire/`}><span>Learn more</span></a>
-            </div>
-          </div>
-          <div class="card card-penal-9">
-            <img class="card-img" src="https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-francois-hanscotte-3537774-5292296-1.webp" alt="Police custody" loading="lazy" />
-            <div class="card-content text-primary">
-              <h3 class="card-title">Police custody</h3>
-              <a class="card-btn" href={`${enBaseUrl}expertise/police-custody/`}><span>Learn more</span></a>
-            </div>
-          </div>
+          {penalItems.map((item: any, idx: number) => {
+            const st = PENAL_CARD_STYLES[idx % PENAL_CARD_STYLES.length];
+            const title = item.title?.rendered || '';
+            const plainTitle = title.replace(/<[^>]*>?/gm, '').trim();
+            const imageUrl = getItemImage(item);
+            const href = `${baseUrl}en/competences/${item.slug}/`;
+
+            return (
+              <div class={`card ${st.cardClass}`}>
+                <img class="card-img" src={imageUrl} alt={plainTitle} loading="lazy" />
+                <div class={`card-content ${st.contentClass}`}>
+                  {st.titleTag === 'h1' ? (
+                    <h1 class={st.titleClass} set:html={title} />
+                  ) : (
+                    <h3 class={st.titleClass} set:html={title} />
+                  )}
+                  <a class={`card-btn ${st.btnClass}`} href={href}><span>Learn more</span></a>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>
-
   </main>
 </BaseLayout>
 
@@ -346,7 +342,7 @@ const enBaseUrl = `${baseUrl}en/`;
   .section-affaires-penal { position: relative; z-index: 1; background-color: var(--color-primary-light); padding: 100px 0; }
   .section-penal { position: relative; z-index: 1; background-color: var(--color-primary); padding: 100px 0; }
 
-  .section-header { 
+  .section-header {
     display: flex;
     gap: 24px;
     margin-bottom: 60px;
@@ -417,20 +413,18 @@ const enBaseUrl = `${baseUrl}en/`;
 
   /* Responsive Mobile / Tablette */
   @media only screen and (max-width: 991px) {
-    .hero-grid { 
-      grid-template-columns: 1fr; 
-      text-align: center; 
-      justify-items: center; 
+    .hero-grid {
+      grid-template-columns: 1fr;
+      text-align: center;
+      justify-items: center;
     }
-    .hero-content { 
-      align-items: center; 
+    .hero-content {
+      align-items: center;
     }
-
-    /* Correction de la hauteur des images de cartes */
-    .card-img { 
+    .card-img {
       width: 100%;
-      height: 220px; /* Remplace height: 70% par une hauteur fixe explicite */
-      object-fit: cover; 
+      height: 220px;
+      object-fit: cover;
     }
   }
 
@@ -442,39 +436,23 @@ const enBaseUrl = `${baseUrl}en/`;
     .section-title { font-size: 32px; }
   }
 
-  /* Responsive Mobile / Tablette */
-  @media only screen and (max-width: 991px) {
-    .hero-grid { 
-      grid-template-columns: 1fr; 
-      text-align: center; 
-      justify-items: center; 
-    }
-    .hero-content { 
-      align-items: center; 
-    }
-  }
-
-  /* Traitement du passage sur 1 colonne pour Mobile (767px et inférieur) */
   @media only screen and (max-width: 767px) {
-    .section-title { 
-      font-size: 32px; 
+    .section-title {
+      font-size: 32px;
     }
 
-    /* 1. Passer la grille sur 2 colonnes */
     .grid-layout {
       grid-template-columns: 1fr 1fr;
       grid-template-rows: auto;
       row-gap: 24px;
     }
 
-    /* 2. Annuler les positions décalées spécifiques à la version Desktop */
     [class*="card-penal-"],
     [class*="card-affaires-"] {
       grid-column: auto / auto !important;
       grid-row: auto / auto !important;
     }
 
-    /* 3. Harmoniser le comportement des cartes en empilement vertical */
     .card {
       flex-direction: column;
       border-radius: 8px;
@@ -489,8 +467,8 @@ const enBaseUrl = `${baseUrl}en/`;
   }
 
   @media only screen and (max-width: 575px) {
-    .section-title { 
-      font-size: 28px; 
+    .section-title {
+      font-size: 28px;
     }
   }
 </style>

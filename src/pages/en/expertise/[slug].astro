@@ -2,20 +2,26 @@
 // src/pages/en/competences/[slug].astro
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 
+function isEnglishItem(item: any): boolean {
+  const canonicalUrl = item.yoast_head_json?.canonical || item.link || '';
+  return canonicalUrl.includes('/en/');
+}
+
 export async function getStaticPaths() {
   const apiUrl = import.meta.env.PUBLIC_WORDPRESS_API || 'https://sprauer.fr/wp-json/wp/v2';
-  let items: any[] = [];
-  
+  let englishItems: any[] = [];
+
   try {
-    const res = await fetch(`${apiUrl}/competences?lang=en&_embed&per_page=100`);
+    const res = await fetch(`${apiUrl}/competences?_embed&per_page=100`);
     if (res.ok) {
-      items = await res.json();
+      const items = await res.json();
+      englishItems = items.filter((item: any) => isEnglishItem(item));
     }
   } catch (error) {
-    console.error("Erreur lors de la récupération des compétences :", error);
+    console.error("Error fetching WordPress practice areas:", error);
   }
 
-  return items.map((item) => ({
+  return englishItems.map((item) => ({
     params: { slug: item.slug },
     props: { item },
   }));
@@ -23,146 +29,22 @@ export async function getStaticPaths() {
 
 const { item } = Astro.props;
 
-const baseUrl = import.meta.env.BASE_URL.endsWith('/') 
-  ? import.meta.env.BASE_URL 
+const baseUrl = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
   : `${import.meta.env.BASE_URL}/`;
 
-// URL de base pour la version anglaise
-const enBaseUrl = `${baseUrl}en/`;
-
-const pageTitle = `${item.title?.rendered || 'Expertise'} - Sprauer Law Firm Paris`;
-const pageDescription = item.excerpt?.rendered 
+const pageTitle = `${item.title?.rendered || 'Practice Area'} - Sprauer Avocats Paris`;
+const pageDescription = item.excerpt?.rendered
   ? item.excerpt.rendered.replace(/<[^>]*>?/gm, '').trim()
-  : "Expertise and legal representation by Sprauer Law Firm in Paris.";
+  : "Legal expertise and representation by Sprauer Avocats in Paris.";
 
-// Dictionnaire associant les slugs (FR & EN) à leurs images respectives
-const COMPETENCE_IMAGES: Record<string, string> = {
-  // ----------------------------------------------------
-  // SECTION 1 : DROIT DES AFFAIRES (BUSINESS LAW)
-  // ----------------------------------------------------
-  // Droit des sociétés
-  'droit-des-societes': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lomarie-loreine-aipar-2148255682-31583577.webp',
-  'corporate-law': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lomarie-loreine-aipar-2148255682-31583577.webp',
-
-  // Contrats commerciaux
-  'contrats-commerciaux': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jeffrey-czum-254391-2733955.webp',
-  'commercial-contracts': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jeffrey-czum-254391-2733955.webp',
-
-  // Contentieux commercial
-  'contentieux-commercial': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-celine-3776818-15190885.webp',
-  'commercial-litigation': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-celine-3776818-15190885.webp',
-
-  // Entreprises en difficulté
-  'entreprises-en-difficulte': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-zacharie-elbaz-1911751498-31589387.webp',
-  'distressed-companies': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-zacharie-elbaz-1911751498-31589387.webp',
-
-  // Baux commerciaux
-  'baux-commerciaux': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp',
-  'commercial-leases': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp',
-
-  // Concurrence déloyale
-  'concurrence-deloyale': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-emily-252615-768125.webp',
-  'unfair-competition': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-emily-252615-768125.webp',
-
-  // Recouvrement de créances
-  'recouvrement-creances': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-maxavans-5101782.webp',
-  'debt-collection': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-maxavans-5101782.webp',
-
-  // Cession de fonds de commerce
-  'cession-fonds-de-commerce': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jan-van-der-wolf-11680885-29891328.webp',
-  'sale-of-business': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-jan-van-der-wolf-11680885-29891328.webp',
-
-  // Négociation contractuelle
-  'negociation-contractuelle': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp',
-  'contract-negotiation': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp',
-
-
-  // ----------------------------------------------------
-  // SECTION 2 : DROIT PÉNAL DES AFFAIRES (WHITE-COLLAR CRIME)
-  // ----------------------------------------------------
-  // Compliance
-  'compliance': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-claudio-mota-105200226-9999874.webp',
-
-  // Pratiques commerciales trompeuses
-  'pratiques-commerciales-trompeuses': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tom-pursey-3025008-4693103.webp',
-  'misleading-commercial-practices': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tom-pursey-3025008-4693103.webp',
-
-  // Escroquerie et blanchiment
-  'escroquerie-et-blanchiment': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lucaspcarlini-15097854.webp',
-  'fraud-and-money-laundering': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lucaspcarlini-15097854.webp',
-
-  // Responsabilité pénale et ordinale des experts comptables
-  'responsabilite-penale-experts-comptables': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lindseygarrett-13987195.webp',
-  'criminal-liability-accountants': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-lindseygarrett-13987195.webp',
-
-  // Garde à vue (pénal des affaires)
-  'garde-a-vue': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-bingqian-li-230971044-31589565.webp',
-  'police-custody': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-francois-hanscotte-3537774-5292296-1.webp',
-
-  // Abus de biens sociaux
-  'abus-de-biens-sociaux': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-radubradu-395822838-16292110.webp',
-  'misuse-of-corporate-assets': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-radubradu-395822838-16292110.webp',
-
-  // Fraude et optimisation fiscale
-  'fraude-et-optimisation-fiscale': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-wondererphotograph-2564066.webp',
-  'tax-fraud-and-optimization': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-wondererphotograph-2564066.webp',
-
-  // Responsabilité pénale et ordinale des commissaires aux comptes
-  'responsabilite-penale-commissaires-aux-comptes': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-mel-jlt-1582232815-27625129.webp',
-  'criminal-liability-statutory-auditors': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-mel-jlt-1582232815-27625129.webp',
-
-  // Responsabilité pénale du dirigeant
-  'responsabilite-penale-du-dirigeant': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tbd-traveller-2149583744-30718760.webp',
-  'criminal-liability-corporate-officers': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tbd-traveller-2149583744-30718760.webp',
-
-
-  // ----------------------------------------------------
-  // SECTION 3 : DROIT PÉNAL (CRIMINAL LAW)
-  // ----------------------------------------------------
-  // Plainte classée sans suite
-  'plainte-classee-sans-suite': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-alex-qian-1180283-2325886.webp',
-  'dismissal-of-complaints': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-alex-qian-1180283-2325886.webp',
-
-  // Mise en examen
-  'mise-en-examen': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-karatara-278139-931317.webp',
-  'indictment': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-karatara-278139-931317.webp',
-
-  // Comparution immédiate
-  'comparution-immediate': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-ekaterina-bolovtsova-6077123.webp',
-  'immediate-appearance': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-ekaterina-bolovtsova-6077123.webp',
-
-  // CRPC / Plea bargaining
-  'crpc': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-fred-18978472.webp',
-  'plea-bargaining': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-fred-18978472.webp',
-
-  // Effacement TAJ & B2
-  'effacement-taj-b2': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-scarlett-boute-144979497-11679719.webp',
-  'criminal-record-expungement': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-scarlett-boute-144979497-11679719.webp',
-
-  // Détention provisoire
-  'detention-provisoire': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tattoodonor-tattoodonor-1160289080-25942440.webp',
-  'pre-trial-detention': 'https://front.sprauer.fr/wp-content/uploads/2025/08/pexels-tattoodonor-tattoodonor-1160289080-25942440.webp',
-};
-
-// Extraction de l'image (WordPress REST API > Dictionnaire > Fallback)
-function getFeaturedImage(item: any) {
-  const fallbackGeneral = "https://front.sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp";
-  
-  // 1. Tente de récupérer l'image à la une WordPress si elle existe
-  const media = item._embedded?.['wp:featuredmedia']?.[0];
-  const wpImage = media?.media_details?.sizes?.large?.source_url || media?.source_url;
-  if (wpImage) return wpImage;
-
-  // 2. Utilise le dictionnaire basé sur le slug
-  if (item.slug && COMPETENCE_IMAGES[item.slug]) {
-    return COMPETENCE_IMAGES[item.slug];
-  }
-
-  // 3. Fallback par défaut
-  return fallbackGeneral;
-}
-
-const featuredImage = getFeaturedImage(item);
+const fallbackImage = "https://sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp";
+const media = item._embedded?.['wp:featuredmedia']?.[0];
+const rawImage =
+  media?.media_details?.sizes?.large?.source_url ||
+  media?.source_url ||
+  fallbackImage;
+const featuredImage = rawImage.replace('https://front.sprauer.fr', 'https://sprauer.fr');
 ---
 
 <BaseLayout title={pageTitle} description={pageDescription}>
@@ -170,8 +52,8 @@ const featuredImage = getFeaturedImage(item);
     <!-- HERO SECTION -->
     <section class="hero">
       <div class="container hero-container">
-        <a href={`${enBaseUrl}expertise/`} class="back-link">
-          ← All our areas of expertise
+        <a href={`${baseUrl}en/competences/`} class="back-link">
+          ← All practice areas
         </a>
         <h1 class="hero-title" set:html={item.title?.rendered} />
       </div>
@@ -182,25 +64,25 @@ const featuredImage = getFeaturedImage(item);
       <div class="container content-container">
         {featuredImage && (
           <div class="featured-image-wrapper">
-            <img 
-              src={featuredImage} 
-              alt={item.title?.rendered || 'Sprauer Law Firm Expertise'} 
+            <img
+              src={featuredImage}
+              alt={item.title?.rendered || 'Sprauer Avocats Practice Area'}
               class="featured-image"
               loading="eager"
-              onerror="this.onerror=null;this.src='https://front.sprauer.fr/wp-content/uploads/2025/08/bibliotheque.webp';"
+              onerror={`this.onerror=null;this.src='${fallbackImage}';`}
             />
           </div>
         )}
-        
-        <!-- Inject WordPress article body -->
+
+        <!-- WordPress post body -->
         <article class="competence-content" set:html={item.content?.rendered} />
 
-        <!-- CALL TO ACTION CARD (CTA) -->
+        <!-- CALL TO ACTION (CTA) -->
         <div class="cta-box">
-          <h3>Need dedicated support in this area?</h3>
-          <p>Sprauer Law Firm assists you and defends your interests at every step of the procedure.</p>
-          <a href={`${enBaseUrl}contact/`} class="btn-cta">
-            Book an appointment with a lawyer
+          <h3>Need dedicated legal support in this area?</h3>
+          <p>Sprauer Avocats advises and defends your interests at every stage of the proceedings.</p>
+          <a href={`${baseUrl}en/contact/`} class="btn-cta">
+            Book a consultation with a lawyer
           </a>
         </div>
       </div>
